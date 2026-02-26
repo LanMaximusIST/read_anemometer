@@ -1,0 +1,44 @@
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<canvas id="tempChart"></canvas>
+
+<script>
+let ctx = document.getElementById('tempChart').getContext('2d');
+
+let chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'Temperature (°C)', data: [], borderColor: 'red', fill: false },
+            { label: 'Humidity (%)', data: [], borderColor: 'blue', fill: false },
+            { label: 'WBGT (°C)', data: [], borderColor: 'green', fill: false },
+            { label: 'Heat Index (°C)', data: [], borderColor: 'orange', fill: false }
+        ]
+    },
+    options: {
+        animation: false,
+        scales: {
+            x: { display: true },
+            y: { display: true }
+        }
+    }
+});
+
+// Function to fetch data from Flask API
+function fetchData() {
+    $.getJSON('/data', function(json) {
+        chart.data.labels = json.time;
+        chart.data.datasets[0].data = json.temperature;
+        chart.data.datasets[1].data = json.humidity;
+        chart.data.datasets[2].data = json.wbgt;
+        chart.data.datasets[3].data = json.heat_index;
+        chart.update();
+    });
+}
+
+// Fetch every 10 seconds
+setInterval(fetchData, 10000);
+fetchData();  // Initial fetch
+</script>
