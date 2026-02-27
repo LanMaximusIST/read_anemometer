@@ -1,82 +1,71 @@
-import time
+# sensor_reader.py
+import time, serial
 from datetime import datetime
-import serial
 from calculations import heat_index_celsius, wbgt
 from database import init_db, insert_data
-import math
 
-# --- Initialize database ---
+import statistics
+
 init_db()
 
-# --- Serial port settings ---
-ser = serial.Serial('/dev/ttyUSB0', baudrate=9600, timeout=1)
+# Configure your serial port here
+SERIAL_PORT = "/dev/ttyUSB0"  # adjust if needed
+BAUD_RATE = 9600
 
-# --- Parameters ---
-sample_interval = 5    # seconds between each raw reading
-log_interval = 60      # log average every 1 minute
+ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
+
+buffer_temp = []
+buffer_hum = []
+buffer_pressure = []
+buffer_wind = []
 
 while True:
-    temp_list = []
-    hum_list = []
-    pres_list = []
-    wind_list = []
-
-    start_time = time.time()
-
-    while time.time() - start_time < log_interval:
-        line = ser.readline().decode(errors='ignore').strip()
-        if not line:
-            continue
-
-        try:
-            # Split by whitespace
+    try:
+        line = ser.readline().decode('ascii').strip()
+        if line:
             parts = line.split()
-            if len(parts) < 5:
-                continue  # ignore incomplete lines
+            # Assuming format: wind_speed temp humidity pressure
+            # Example: 0.00 25.7 45.0 1013.2
+            wind_speed = float(parts[0])
+            temperature = float(parts[1])
+            humidity = float(parts[2])
+            pressure = float(parts[3])
 
-            # Parse sensor values
-            u = float(parts[0])
-            v = float(parts[1])
-            temperature = float(parts[2])
-            humidity = float(parts[3])
-            pressure = float(parts[4])
+            buffer_temp.append(temperature)
+            buffer_hum.append(humidity)
+            buffer_pressure.append(pressure)
+            buffer_wind.append(wind_speed)
 
-            # Calculate wind speed from U & V
-            wind_speed = math.sqrt(u**2 + v**2)
+            # Every 60 seconds, log average
+            if len(buffer_temp) >= 60:
+                avg_temp = round(statistics.mean(buffer_temp), 1)
+                avg_hum = round(statistics.mean(buffer_hum), 1)
+                avg_pressure = round(statistics.mean(buffer_pressure), 1)
+                avg_wind = round(statistics.mean(buffer_wind), 1)
 
-            # Append to lists for averaging
-            temp_list.append(temperature)
-            hum_list.append(humidity)
-            pres_list.append(pressure)
-            wind_list.append(wind_speed)
+                avg_heat_index = heat_index_celsius(avg_temp, avg_hum)
+                avg_wbgt = wbgt(avg_temp, avg_hum)
 
-        except Exception as e:
-            print("Parse error:", e)
-            continue
+                data = (
+                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    avg_temp,
+                    avg_hum,
+                    avg_pressure,
+                    avg_wind,
+                    avg_heat_index,
+                    avg_wbgt
+                )
 
-        time.sleep(sample_interval)
+                insert_data(data)
+                print("Logged:", data)
 
-    # --- Calculate averages ---
-    avg_temp = sum(temp_list) / len(temp_list)
-    avg_hum = sum(hum_list) / len(hum_list)
-    avg_pres = sum(pres_list) / len(pres_list)
-    avg_wind = sum(wind_list) / len(wind_list)
+                buffer_temp.clear()
+                buffer_hum.clear()
+                buffer_pressure.clear()
+                buffer_wind.clear()
 
-    # --- Calculate Heat Index and WBGT ---
-    avg_heat_index = heat_index_celsius(avg_temp, avg_hum)
-    avg_wbgt = wbgt(avg_temp, avg_hum)
+        time.sleep(1)
 
-    # --- Prepare tuple ---
-    data = (
-        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        round(avg_temp, 2),
-        round(avg_hum, 2),
-        round(avg_pres, 2),
-        round(avg_wind, 2),
-        round(avg_heat_index, 2),
-        round(avg_wbgt, 2)
-    )
-
-    # --- Insert into database ---
-    insert_data(data)
-    print("Logged average for last minute:", data)
+    except Exception as e:
+        print("Error reading sensor:", e)
+        time.sleep(1)

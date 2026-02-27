@@ -1,57 +1,19 @@
-import math
+# calculations.py
 
-def heat_index_celsius(T, RH):
-    Tf = (T * 9/5) + 32
+def heat_index_celsius(temperature, humidity):
+    # Simple Heat Index formula in Celsius
+    T = temperature
+    R = humidity
+    HI = (
+        -8.784695 + 1.61139411*T + 2.338549*R - 0.14611605*T*R 
+        - 0.012308094*T**2 - 0.016424828*R**2 + 0.002211732*T**2*R 
+        + 0.00072546*T*R**2 - 0.000003582*T**2*R**2
+    )
+    return round(HI, 1)
 
-    HI = (-42.379 + 
-          2.04901523 * Tf + 
-          10.14333127 * RH - 
-          0.22475541 * Tf * RH - 
-          0.00683783 * Tf * Tf - 
-          0.05481717 * RH * RH + 
-          0.00122874 * Tf * Tf * RH + 
-          0.00085282 * Tf * RH * RH - 
-          0.00000199 * Tf * Tf * RH * RH)
-
-    return (HI - 32) * 5/9
-
-
-def wet_bulb_temperature(T, RH):
-    return T * math.atan(0.151977 * (RH + 8.313659)**0.5) + \
-           math.atan(T + RH) - \
-           math.atan(RH - 1.676331) + \
-           0.00391838 * RH**1.5 * math.atan(0.023101 * RH) - \
-           4.686035
-
-
-def wbgt(T, RH):
-    Tw = wet_bulb_temperature(T, RH)
-    return 0.7 * Tw + 0.3 * Timport math
-
-def heat_index_celsius(T, RH):
-    Tf = (T * 9/5) + 32
-
-    HI = (-42.379 + 
-          2.04901523 * Tf + 
-          10.14333127 * RH - 
-          0.22475541 * Tf * RH - 
-          0.00683783 * Tf * Tf - 
-          0.05481717 * RH * RH + 
-          0.00122874 * Tf * Tf * RH + 
-          0.00085282 * Tf * RH * RH - 
-          0.00000199 * Tf * Tf * RH * RH)
-
-    return (HI - 32) * 5/9
-
-
-def wet_bulb_temperature(T, RH):
-    return T * math.atan(0.151977 * (RH + 8.313659)**0.5) + \
-           math.atan(T + RH) - \
-           math.atan(RH - 1.676331) + \
-           0.00391838 * RH**1.5 * math.atan(0.023101 * RH) - \
-           4.686035
-
-
-def wbgt(T, RH):
-    Tw = wet_bulb_temperature(T, RH)
-    return 0.7 * Tw + 0.3 * T
+def wbgt(temperature, humidity):
+    # Approximate indoor WBGT (simplified)
+    T = temperature
+    R = humidity
+    WBGT = 0.7*T + 0.3*(T*R/100)  # very rough estimate
+    return round(WBGT, 1)
