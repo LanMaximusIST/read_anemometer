@@ -10,11 +10,12 @@ def init_db():
     cur.execute("""
         CREATE TABLE IF NOT EXISTS weather (
             time TEXT,
+            wind_speed REAL,
+            wind_dir REAL,
             temperature REAL,
             humidity REAL,
             pressure REAL,
-            wind_speed REAL,
-            heat_index REAL,
+            heat_stress_index REAL,
             wind_chill REAL,
             wbgt REAL
         )
@@ -31,14 +32,15 @@ def insert_data(data):
     cur.execute("""
         INSERT INTO weather (
             time,
+            wind_speed,
+            wind_dir,
             temperature,
             humidity,
             pressure,
-            wind_speed,
-            heat_index,
+            heat_stress_index,
             wind_chill,
             wbgt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, data)
 
     conn.commit()
