@@ -6,13 +6,13 @@ from datetime import datetime
 from calculations import (
     heat_index_celsius,
     wind_chill_celsius,
-    wbgt_indoor_estimated
+    wbgt_indoor_estimated,
 )
 from database import init_db, insert_data
 
 init_db()
 
-SERIAL_PORT = "/dev/ttyUSB0"
+SERIAL_PORT = "/dev/ttyUSB1"
 BAUD_RATE = 9600
 
 ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
@@ -21,82 +21,94 @@ buffer_temp = []
 buffer_hum = []
 buffer_pressure = []
 buffer_wind = []
+buffer_wind_dir = []
 
-print(
-    f"{'Time':<10} {'Temp':>6} {'Hum':>6} {'Wind':>8} {'Pressure':>10} "
-    f"{'HeatIndex':>11} {'WindChill':>11} {'WBGT':>8}"
-)
-print("-" * 80)
+print("Reading live sensor data...\n")
 
 while True:
     try:
         line = ser.readline().decode("ascii", errors="ignore").strip()
 
-        if line:
-            print("RAW:", line)
-            parts = line.split()
+        if not line:
+            time.sleep(1)
+            continue
 
-            if len(parts) < 4:
-                print("Skipping invalid line:", parts)
-                time.sleep(1)
-                continue
+        parts = line.split()
 
-            # Expected format:
-            # wind_speed temperature humidity pressure
-            # Example:
-            # 0.00 25.7 45.0 1013.2
-            wind_speed = float(parts[0])
-            temperature = float(parts[1])
-            humidity = float(parts[2])
-            pressure = float(parts[3])
+        # Expected format:
+        # wind_speed wind_dir temperature humidity pressure
+        # Example:
+        # 0.00 349.1 24.5 61.5 600.0
+        if len(parts) < 5:
+            print(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}, Invalid data: {line}")
+            time.sleep(1)
+            continue
 
-            buffer_temp.append(temperature)
-            buffer_hum.append(humidity)
-            buffer_pressure.append(pressure)
-            buffer_wind.append(wind_speed)
+        wind_speed = float(parts[0])
+        wind_dir = float(parts[1])
+        temperature = float(parts[2])
+        humidity = float(parts[3])
+        pressure = float(parts[4])
 
-            # Log average every 60 samples
-            if len(buffer_temp) >= 60:
-                avg_temp = round(statistics.mean(buffer_temp), 1)
-                avg_hum = round(statistics.mean(buffer_hum), 1)
-                avg_pressure = round(statistics.mean(buffer_pressure), 1)
-                avg_wind = round(statistics.mean(buffer_wind), 1)
+        # Print every live line clearly
+        print(
+            f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}, "
+            f"Wind Speed: {wind_speed:.1f} m/s | "
+            f"Wind Dir: {wind_dir:.1f} | "
+            f"Temp: {temperature:.1f}C | "
+            f"Humidity: {humidity:.1f}% | "
+            f"Pressure: {pressure:.1f} hPa"
+        )
 
-                avg_heat_index = heat_index_celsius(avg_temp, avg_hum)
-                avg_wind_chill = wind_chill_celsius(avg_temp, avg_wind)
-                avg_wbgt = wbgt_indoor_estimated(avg_temp, avg_hum)
+        buffer_temp.append(temperature)
+        buffer_hum.append(humidity)
+        buffer_pressure.append(pressure)
+        buffer_wind.append(wind_speed)
+        buffer_wind_dir.append(wind_dir)
 
-                data = (
-                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    avg_temp,
-                    avg_hum,
-                    avg_pressure,
-                    avg_wind,
-                    avg_heat_index,
-                    avg_wind_chill,
-                    avg_wbgt,
-                )
+        # Save 60-sample average to DB
+        if len(buffer_temp) >= 60:
+            avg_temp = round(statistics.mean(buffer_temp), 1)
+            avg_hum = round(statistics.mean(buffer_hum), 1)
+            avg_pressure = round(statistics.mean(buffer_pressure), 1)
+            avg_wind = round(statistics.mean(buffer_wind), 1)
+            avg_wind_dir = round(statistics.mean(buffer_wind_dir), 1)
 
-                insert_data(data)
+            avg_heat_index = heat_index_celsius(avg_temp, avg_hum)
+            avg_wind_chill = wind_chill_celsius(avg_temp, avg_wind)
+            avg_wbgt = wbgt_indoor_estimated(avg_temp, avg_hum)
 
-                heat_index_display = f"{avg_heat_index:.1f}" if avg_heat_index is not None else "--"
-                wind_chill_display = f"{avg_wind_chill:.1f}" if avg_wind_chill is not None else "--"
+            data = (
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                avg_temp,
+                avg_hum,
+                avg_pressure,
+                avg_wind,
+                avg_heat_index,
+                avg_wind_chill,
+                avg_wbgt
+            )
 
-                print(
-                    f"{datetime.now().strftime('%H:%M:%S'):<10} "
-                    f"{avg_temp:>6.1f} "
-                    f"{avg_hum:>6.1f} "
-                    f"{avg_wind:>8.1f} "
-                    f"{avg_pressure:>10.1f} "
-                    f"{heat_index_display:>11} "
-                    f"{wind_chill_display:>11} "
-                    f"{avg_wbgt:>8.1f}"
-                )
+            insert_data(data)
 
-                buffer_temp.clear()
-                buffer_hum.clear()
-                buffer_pressure.clear()
-                buffer_wind.clear()
+            print(
+                f"\nAVERAGE LOGGED -> "
+                f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}, "
+                f"Wind Speed: {avg_wind:.1f} m/s | "
+                f"Wind Dir: {avg_wind_dir:.1f} | "
+                f"Temp: {avg_temp:.1f}C | "
+                f"Humidity: {avg_hum:.1f}% | "
+                f"Pressure: {avg_pressure:.1f} hPa | "
+                f"Heat Index: {avg_heat_index if avg_heat_index is not None else '--'} | "
+                f"Wind Chill: {avg_wind_chill if avg_wind_chill is not None else '--'} | "
+                f"WBGT: {avg_wbgt:.1f}\n"
+            )
+
+            buffer_temp.clear()
+            buffer_hum.clear()
+            buffer_pressure.clear()
+            buffer_wind.clear()
+            buffer_wind_dir.clear()
 
         time.sleep(1)
 
