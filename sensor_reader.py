@@ -1,4 +1,3 @@
-# sensor_reader.py
 import time
 import serial
 import statistics
@@ -7,7 +6,7 @@ from datetime import datetime
 from calculations import (
     heat_index_celsius,
     wind_chill_celsius,
-    wbgt_indoor_estimated,
+    wbgt_indoor_estimated
 )
 from database import init_db, insert_data
 
@@ -43,9 +42,10 @@ while True:
                 continue
 
             # Expected format:
-            # wind_speed temp humidity pressure
-            # Example: 0.00 25.7 45.0 1013.2
-            wind_speed = float(parts[0])     # assumed km/h
+            # wind_speed temperature humidity pressure
+            # Example:
+            # 0.00 25.7 45.0 1013.2
+            wind_speed = float(parts[0])
             temperature = float(parts[1])
             humidity = float(parts[2])
             pressure = float(parts[3])
@@ -55,6 +55,7 @@ while True:
             buffer_pressure.append(pressure)
             buffer_wind.append(wind_speed)
 
+            # Log average every 60 samples
             if len(buffer_temp) >= 60:
                 avg_temp = round(statistics.mean(buffer_temp), 1)
                 avg_hum = round(statistics.mean(buffer_hum), 1)
@@ -71,8 +72,8 @@ while True:
                     avg_hum,
                     avg_pressure,
                     avg_wind,
-                    avg_heat_index if avg_heat_index is not None else avg_temp,
-                    avg_wind_chill if avg_wind_chill is not None else avg_temp,
+                    avg_heat_index,
+                    avg_wind_chill,
                     avg_wbgt,
                 )
 

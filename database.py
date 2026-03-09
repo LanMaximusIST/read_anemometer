@@ -1,4 +1,3 @@
-# database.py
 import sqlite3
 
 DB_FILE = "weather.db"
@@ -7,6 +6,7 @@ DB_FILE = "weather.db"
 def init_db():
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
+
     cur.execute("""
         CREATE TABLE IF NOT EXISTS weather (
             time TEXT,
@@ -19,6 +19,7 @@ def init_db():
             wbgt REAL
         )
     """)
+
     conn.commit()
     conn.close()
 
@@ -26,11 +27,19 @@ def init_db():
 def insert_data(data):
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
+
     cur.execute("""
         INSERT INTO weather (
-            time, temperature, humidity, pressure,
-            wind_speed, heat_index, wind_chill, wbgt
+            time,
+            temperature,
+            humidity,
+            pressure,
+            wind_speed,
+            heat_index,
+            wind_chill,
+            wbgt
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, data)
+
     conn.commit()
     conn.close()
